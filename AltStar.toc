@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: AltStar Forever
+## Notes: Which alt to play before rested XP goes to waste, and character statistics beside the character and inspect windows.
+## Author: MCFBrandao
+## Version: @project-version@
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## OptionalDeps: EllesmereUI
+## SavedVariables: AltStarDB
+## AllowLoadGameType: camelot
+## X-License: GPL-3.0
+## AddonCompartmentFunc: AltStar_OnCompartmentClick
+
+Core.lua
+Rested.lua
+Characters.lua
+Statistics.lua
+Widgets.lua
+AltsWindow.lua
+StatsPanel.lua
+Options.lua

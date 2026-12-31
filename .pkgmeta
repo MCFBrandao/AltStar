@@ -1,0 +1,10 @@
+package-as: AltStar
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - tests
+  - media
+  - README.md
