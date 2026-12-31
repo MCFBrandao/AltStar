@@ -8,6 +8,7 @@
 ## SavedVariables: AltStarDB
 ## AllowLoadGameType: camelot
 ## X-License: GPL-3.0
+## X-Curse-Project-ID: 1924350
 ## AddonCompartmentFunc: AltStar_OnCompartmentClick
 
 Core.lua

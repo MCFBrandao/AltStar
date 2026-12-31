@@ -37,7 +37,7 @@ To release:
 1. Add the changes to the top of `CHANGELOG.md`.
 2. Push a tag such as `v0.0.3.0`, or `v0.0.3.0-beta1` for a beta. GitHub Actions packages the addon and publishes it.
 
-CurseForge needs `## X-Curse-Project-ID` in `AltStar.toc` and the repository secret `CF_API_KEY`.
+The CurseForge upload uses the repository secret `CF_API_KEY`.
 
 ## License
 
