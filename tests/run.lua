@@ -202,6 +202,36 @@ assert(seen and seen[95] == nil and seen[51] == "240" and ns.Statistics.ReadOwn(
 local first = me.name; me.name = UNKNOWN; ns.GetAlts(); me.name = first
 assert(AltStarDB.characters.ME.name == "Lirael Dawnwhisper")
 
+-- On an info bar. Without a bar's library (everything above) the plugin stays away
+local created = 0
+LibStub = { GetLibrary = function(_, name, silent)
+    assert(name == "LibDataBroker-1.1" and silent)
+    return { NewDataObject = function(_, id, object) assert(id == "AltStar"); created = created + 1; game.source = object; return object end }
+end }
+game.Event("PLAYER_ENTERING_WORLD", false, false); game.Event("PLAYER_ENTERING_WORLD", false, false)
+local source = game.source
+local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function Hover() GameTooltip.lines = {}; source.OnTooltipShow(GameTooltip); return Plain(table.concat(GameTooltip.lines, "\n")) end
+assert(created == 1 and source.type == "data source")
+local others = AltStarDB.characters
+local function Only(...) AltStarDB.characters = {}; for _, k in ipairs({ ... }) do AltStarDB.characters[k] = others[k] end; game.Event("PLAYER_MONEY") end
+local function Put(days, rest) return Alt("Ana Brightwood", "MAGE", 20, days, rest, true, 0, "Ironforge") end
+others.X, others.Y = Put(20, 1), Put(0, 1.29); others.Y.name = "Bo"
+others.X.mail = { game.now + DAY }
+Only("ME", "X", "Y"); assert(Plain(source.text) == "Ana: full", source.text)
+local tip = Hover()
+assert(tip:find("Play Ana Brightwood next", 1, true) and tip:find("Bo  20: 129%  full in 1d 9h", 1, true) and tip:find("playing now") and tip:find("mail expires in 1d 0h"), tip)
+Only("ME", "Y"); assert(Plain(source.text) == "Bo: full in 1d 9h", source.text)
+Only("ME"); assert(Plain(source.text) == "Keep playing Lirael", source.text)
+me.level = 60; Only("ME"); assert(source.text == "AltStar"); assert(Hover():find("No leveling characters yet")); me.level = 38
+for i = 1, 14 do others["Z" .. i] = Put(i, 0.1) end
+Only("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8", "Z9", "Z10", "Z11", "Z12", "Z13", "Z14"); assert(Hover():find("and 3 more"), "the list stays short")
+for i = 1, 14 do others["Z" .. i] = nil end
+others.X, others.Y, AltStarDB.characters = nil, nil, others; game.Event("PLAYER_MONEY")
+local shown = window:IsShown()
+source.OnClick(nil, "LeftButton"); assert(window:IsShown() ~= shown); source.OnClick(nil, "LeftButton")
+game.opened = nil; source.OnClick(nil, "RightButton"); assert(game.opened == 7)
+
 -- More rested XP than the plain limit reveals the Well Rested perk
 me.rest = 1620; game.Event("UPDATE_EXHAUSTION"); assert(ns.settings.wellRestedRank == 2)
 -- Leaving the world can read as zero XP; the saved amount has to survive

@@ -138,7 +138,7 @@ local function UpdateRow(row, item)
 end
 
 -- The entry worth playing next: whoever comes first in the sorted list and can still use rested XP.
-local function Advice(entries)
+function ns.Advice(entries)
     local first = entries[1]
     if not first or not first.rested then
         return "No leveling characters yet", "Log in once on each character to add it here."
@@ -196,7 +196,7 @@ end
 local function Refresh()
     local entries, money = ns.GetAlts()
     local items, groups = Group(entries)
-    local headline, reason = Advice(entries)
+    local headline, reason = ns.Advice(entries)
     window.headline:SetText(headline)
     window.reason:SetText(reason)
     -- Gold can't move between rulesets, so each heading has its own total.
@@ -273,6 +273,7 @@ StaticPopupDialogs.ALTSTAR_REMOVE = {
 }
 
 function ns.RefreshAlts()
+    ns.RefreshBroker()
     if window and window:IsShown() then
         Refresh()
     end

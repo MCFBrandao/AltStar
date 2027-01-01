@@ -1,3 +1,7 @@
+## 0.0.5.0
+
+- AltStar on your info bar: pick "AltStar" as the plugin of a Broker Plugin block in EllesmereUI's DataBars. It shows who to play next, with every leveling character's rested XP in the tooltip. Click it for your characters, or right-click for the options. Other bars that show data broker plugins work too.
+
 ## 0.0.4.0
 
 - Compare with me: when you inspect someone, your own numbers are beside theirs.
