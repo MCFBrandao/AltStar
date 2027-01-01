@@ -9,8 +9,27 @@ function ns.CurrentKey()
     return currentKey
 end
 
-local function MaxLevel()
+function ns.MaxLevel()
     return math.min(GetMaxPlayerLevel(), GetMaxLevelForPlayerExpansion())
+end
+
+-- The game hides realm names from addons, but still tells which rules apply. Nil when it doesn't answer.
+local function Ruleset()
+    local rules, active = Enum.GameRule, {}
+    for _, name in ipairs({ "HardcoreRuleset", "RPRuleset", "PvPRuleset" }) do
+        local rule = rules and rules[name]
+        local answer = rule and Safe(C_GameRules.IsGameRuleActive(rule))
+        if type(answer) ~= "boolean" then
+            return nil
+        end
+        active[name] = answer
+    end
+    if active.HardcoreRuleset then
+        return "Hardcore"
+    elseif active.RPRuleset then
+        return active.PvPRuleset and "RP-PvP" or "RP"
+    end
+    return active.PvPRuleset and "PvP" or "Normal"
 end
 
 local function Capture()
@@ -25,7 +44,8 @@ local function Capture()
     char.name = ns.FullName("player") or char.name
     char.class = Safe(class) or char.class
     char.level = UnitLevel("player")
-    char.maxed = char.level >= MaxLevel() or IsXPUserDisabled()
+    char.maxed = char.level >= ns.MaxLevel() or IsXPUserDisabled()
+    char.ruleset = Ruleset() or char.ruleset
     char.money = GetMoney()
     char.resting = IsResting()
     char.lastSeen = GetServerTime()
@@ -104,17 +124,27 @@ function ns.RemoveCharacter(key)
     end
 end
 
+local function Names(list)
+    return table.concat(list, ", ", 1, math.min(#list, 5)) .. (#list > 5 and (" and %d more"):format(#list - 5) or "")
+end
+
 local function Remind()
-    if not ns.settings.loginReminder then return end
-    local full = {}
-    for _, entry in ipairs(ns.GetAlts()) do
+    local full, mail = {}, {}
+    for _, entry in ipairs((ns.GetAlts())) do
+        local name = ns.ClassText(entry.char, entry.char.name)
         if entry.rested and entry.rested.full and not entry.current then
-            table.insert(full, ns.ClassText(entry.char, entry.char.name))
+            table.insert(full, name)
+        end
+        local left, soon = ns.NextMail(entry.char)
+        if soon then
+            table.insert(mail, ("%s (%s)"):format(name, ns.Duration(left)))
         end
     end
-    if #full > 0 then
-        ns.Print("rested XP is full on " .. table.concat(full, ", ", 1, math.min(#full, 5))
-            .. (#full > 5 and (" and %d more"):format(#full - 5) or "") .. ".")
+    if ns.settings.loginReminder and #full > 0 then
+        ns.Print("rested XP is full on " .. Names(full) .. ".")
+    end
+    if ns.settings.mailReminder and #mail > 0 then
+        ns.Print("mail is about to expire on " .. Names(mail) .. ".")
     end
 end
 
@@ -135,6 +165,7 @@ end)
 local function CaptureAndRefresh()
     Capture()
     ns.RefreshAlts()
+    ns.RefreshLevels()
 end
 
 for _, event in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "PLAYER_UPDATE_RESTING",

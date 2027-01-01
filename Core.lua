@@ -7,6 +7,7 @@ ns.defaults = {
     showWithCharacter = true,
     showWithInspect = true,
     loginReminder = true,
+    mailReminder = true,
     wellRestedRank = 0,
 }
 
@@ -77,6 +78,8 @@ SlashCmdList.ALTSTAR = function(input)
         ns.ToggleAlts()
     elseif command == "stats" then
         ns.ToggleOwnStats()
+    elseif command == "levels" then
+        ns.ToggleLevels(ns.CurrentKey())
     elseif command == "options" then
         ns.OpenOptions()
     elseif command == "check" then
@@ -85,6 +88,7 @@ SlashCmdList.ALTSTAR = function(input)
         ns.Print("commands:")
         print("  /altstar - your characters and their rested XP")
         print("  /altstar stats - your own statistics")
+        print("  /altstar levels - your level history")
         print("  /altstar options - settings")
         print("  /altstar check - compare the last rested XP estimate with the game's value")
     end

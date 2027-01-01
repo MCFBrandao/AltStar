@@ -123,6 +123,45 @@ function Statistics.ReadOwn()
     return ReadAll(GetStatistic, true)
 end
 
+-- The amount behind a statistic's text, or nil if it isn't a number.
+function Statistics.Amount(stat, value)
+    if stat.money then
+        return Statistics.ParseMoney(value)
+    end
+    return tonumber(value)
+end
+
+-- What grew since last time. Each login saves a copy of your numbers, and the copy before it is the comparison.
+-- Logins within a few hours count as the same visit.
+local SAME_VISIT = 4 * 3600
+
+local function SaveVisit()
+    local char = ns.db.characters[ns.CurrentKey()]
+    local now = GetServerTime()
+    if not char or char.visit and now - char.visit.time < SAME_VISIT then return end
+    local values, amounts = Statistics.ReadOwn(), {}
+    for _, category in ipairs(Statistics.Categories()) do
+        for _, stat in ipairs(category.stats) do
+            amounts[stat.id] = Statistics.Amount(stat, values[stat.id])
+        end
+    end
+    if next(amounts) then
+        char.lastVisit, char.visit = char.visit, { time = now, amounts = amounts }
+    end
+end
+
+ns.On("PLAYER_ENTERING_WORLD", function(isLogin)
+    if isLogin then
+        C_Timer.After(5, SaveVisit)
+    end
+end)
+
+-- The copy to compare with: { time, amounts }, or nil before the first one is saved.
+function Statistics.LastVisit()
+    local char = ns.db.characters[ns.CurrentKey()]
+    return char and (char.lastVisit or char.visit)
+end
+
 -- Inspected players. The game answers one request at a time.
 local cache = {}
 local pending

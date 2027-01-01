@@ -6,7 +6,8 @@ A World of Warcraft: Forever addon that shows which character to play before res
 character statistics beside the character and inspect windows.
 
 - `/altstar`, or `/alts` for short: your characters, their rested XP and who to play next. Also in the addon menu on the minimap.
-- `/altstar stats`: your own statistics
+- `/altstar stats`: your own statistics, and what grew since your last visit
+- `/altstar levels`: how long each level took and where its XP came from. Click another character in the list to see theirs
 - `/altstar options`: settings, also under Options > AddOns
 - `/altstar check`: compares the last rested XP estimate with the game's own value
 
@@ -16,6 +17,10 @@ character statistics beside the character and inspect windows.
 - Rested XP for characters that are offline is an estimate: 5% of a level per 8 hours in a rest area, a quarter of
   that elsewhere, up to 150% of a level. These figures come from player guides.
 - The game answers one inspect request about every five seconds, so quick inspects wait their turn.
+- Characters are grouped by ruleset once you have more than one. A character's ruleset is known after you log in on it.
+- Level history counts only while the addon is running, so a level you were already in shows "at least".
+- "Since" compares with the login before the current one. Logins within 4 hours count as one visit.
+- The game shows mail only at a mailbox, so the mail reminder knows what was there when you last opened one.
 - Nothing about other players is saved.
 
 ## Look and font

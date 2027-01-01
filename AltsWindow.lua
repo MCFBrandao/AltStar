@@ -12,6 +12,7 @@ local function SetBar(bar, rested)
 end
 
 local function ShowTooltip(row)
+    if not row.item.char then return end
     local char, rested = row.item.char, row.item.rested
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(ns.ClassText(char, char.name))
@@ -35,6 +36,12 @@ local function ShowTooltip(row)
             GameTooltip:AddLine("Estimated since the last logout.", 0.6, 0.6, 0.6, true)
         end
     end
+    local mail, soon = ns.NextMail(char)
+    if mail then
+        local color = UI.colors[soon and "warning" or "text"]
+        GameTooltip:AddDoubleLine("Next mail expires in", ns.Duration(mail), nil, nil, nil, unpack(color))
+    end
+    GameTooltip:AddLine("Click for level history.", 0.6, 0.6, 0.6, true)
     if not row.item.current then
         GameTooltip:AddLine("Right-click to remove from the list.", 0.6, 0.6, 0.6, true)
     end
@@ -43,7 +50,7 @@ end
 
 local function CreateRow(list)
     local row = CreateFrame("Button", nil, list)
-    row:RegisterForClicks("RightButtonUp")
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     UI.Fill(row, "HIGHLIGHT", 1, 1, 1, 0.05):SetAllPoints()
     row.marker = UI.AccentFill(row, "ARTWORK")
     row.marker:SetSize(2, ROW_HEIGHT - 12)
@@ -70,10 +77,21 @@ local function CreateRow(list)
     row.seen:SetPoint("TOPRIGHT", -6, -25)
     row.seen:SetWidth(105)
 
+    row.pieces = { row.name, row.detail, row.status, row.money, row.seen }
+
+    -- A ruleset's heading uses a row of its own.
+    row.ruleset = UI.Text(row, "GameFontHighlight", "accent")
+    row.ruleset:SetPoint("BOTTOMLEFT", 10, 7)
+    row.rulesetMoney = UI.Text(row, nil, nil, "RIGHT")
+    row.rulesetMoney:SetPoint("BOTTOMRIGHT", -6, 8)
+
     row:SetScript("OnEnter", ShowTooltip)
     row:SetScript("OnLeave", GameTooltip_Hide)
-    row:SetScript("OnClick", function(self)
-        if not self.item.current then
+    row:SetScript("OnClick", function(self, button)
+        if not self.item.char then return end
+        if button == "LeftButton" then
+            ns.ToggleLevels(self.item.key, window)
+        elseif not self.item.current then
             StaticPopup_Show("ALTSTAR_REMOVE", self.item.char.name or UNKNOWN, nil, self.item.key)
         end
     end)
@@ -82,9 +100,25 @@ end
 
 local function UpdateRow(row, item)
     local char, rested = item.char, item.rested
+    for _, piece in ipairs(row.pieces) do
+        piece:SetShown(char ~= nil)
+    end
+    row.ruleset:SetShown(char == nil)
+    row.rulesetMoney:SetShown(char == nil)
+    if not char then
+        row.marker:Hide()
+        row.bar:Hide()
+        row.ruleset:SetText(item.ruleset)
+        row.rulesetMoney:SetText(("%d character%s   %s"):format(item.count, item.count == 1 and "" or "s", ns.Money(item.money)))
+        return
+    end
     row.marker:SetShown(item.current)
     row.name:SetText(ns.ClassText(char, char.name) .. ("  |cff999999%d|r"):format(char.level or 0))
     row.detail:SetText((char.resting and "Resting" or "Not resting") .. (char.zone and ", " .. char.zone or ""))
+    local mail, soon = ns.NextMail(char)
+    if soon then
+        row.detail:SetText(UI.WARNING .. "Mail expires in " .. ns.Duration(mail) .. "|r")
+    end
     row.money:SetText(ns.Money(char.money or 0))
     row.seen:SetText(item.current and "Playing now" or ns.Duration(GetServerTime() - char.lastSeen) .. " ago")
 
@@ -122,13 +156,53 @@ local function Advice(entries)
     return "Play " .. name .. " next", "Nobody is losing rested XP. This one fills up first, in " .. ns.Duration(first.rested.untilFull) .. "."
 end
 
+local RULESETS = { "Normal", "PvP", "RP", "RP-PvP", "Hardcore" }
+local UNSORTED = "Ruleset known after next login"
+
+-- Puts a heading above each ruleset, the one being played first. With a single ruleset there is nothing to separate.
+local function Group(entries)
+    local groups, names, first = {}, {}, nil
+    for _, entry in ipairs(entries) do
+        local name = entry.char.ruleset or UNSORTED
+        groups[name] = groups[name] or { ruleset = name, count = 0, money = 0 }
+        local group = groups[name]
+        group.count, group.money = group.count + 1, group.money + (entry.char.money or 0)
+        table.insert(group, entry)
+        if entry.current then
+            first = name
+        end
+    end
+    for _, name in ipairs({ first or UNSORTED, unpack(RULESETS) }) do
+        if groups[name] and not tContains(names, name) then
+            table.insert(names, name)
+        end
+    end
+    if groups[UNSORTED] and not tContains(names, UNSORTED) then
+        table.insert(names, UNSORTED)
+    end
+    if #names < 2 then
+        return entries, #names
+    end
+    local items = {}
+    for _, name in ipairs(names) do
+        table.insert(items, groups[name])
+        for _, entry in ipairs(groups[name]) do
+            table.insert(items, entry)
+        end
+    end
+    return items, #names
+end
+
 local function Refresh()
     local entries, money = ns.GetAlts()
+    local items, groups = Group(entries)
     local headline, reason = Advice(entries)
     window.headline:SetText(headline)
     window.reason:SetText(reason)
-    window.total:SetText(("%d character%s   %s"):format(#entries, #entries == 1 and "" or "s", ns.Money(money)))
-    window.list:SetItems(entries)
+    -- Gold can't move between rulesets, so each heading has its own total.
+    window.total:SetText(("%d character%s"):format(#entries, #entries == 1 and "" or "s")
+        .. (groups < 2 and "   " .. ns.Money(money) or ""))
+    window.list:SetItems(items)
 end
 
 local function CreateWindow()

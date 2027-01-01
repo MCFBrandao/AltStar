@@ -28,7 +28,7 @@ assert(M("--") == nil and M(nil) == nil and M("5|TInterface\\MoneyFrame\\UI-Silv
 -- First login, with some characters seen before
 local function Alt(name, class, level, days, rest, resting, money, zone)
     return { name = name, class = class, level = level, xp = 300, xpMax = 1000, rest = rest * 1000, resting = resting,
-        lastSeen = game.now - days * DAY, money = money, zone = zone, maxed = level == 60 or nil }
+        lastSeen = game.now - days * DAY, money = money, zone = zone, maxed = level == 60 or nil, ruleset = "Normal" }
 end
 AltStarDB = { characters = {
     A = Alt("Brannoc", "WARRIOR", 34, 9, 0.6, true, 412300, "Ironforge"),
@@ -44,7 +44,7 @@ me.guid, me.name, me.class, me.level, me.xp, me.xpMax = "ME", "Lirael", "MAGE", 
 me.rest, me.resting, me.money, me.zone = 250, false, 1802000, "Dustwallow Marsh"
 game.Event("ADDON_LOADED", "SomeOtherAddon"); assert(not ns.db)
 game.Event("ADDON_LOADED", "AltStar")
-assert(table.concat(game.screen, ", ") == "# Rested XP, Login reminder, Well Rested rank, # Statistics, Show with the character window, Show when inspecting")
+assert(table.concat(game.screen, ", ") == "# Rested XP, Login reminder, Well Rested rank, # Mail, Mail reminder, # Statistics, Show with the character window, Show when inspecting")
 game.Event("PLAYER_ENTERING_WORLD", true, false)
 assert(AltStarDB.characters.ME.rest == 250)
 game.Wait(5)
@@ -61,12 +61,83 @@ assert(window:IsShown() and window.headline.text:find("Oakhide") and window.tota
 game.Dump("/tmp/alts.txt", window)
 local row = window.list.rows[1]
 game.Fire(row, "OnEnter"); assert(table.concat(GameTooltip.lines, "\n"):find("Missed so far"))
-game.Fire(row, "OnClick"); assert(game.popup[1] == "ALTSTAR_REMOVE" and game.popup[2] == "E")
+game.Fire(row, "OnClick", "RightButton"); assert(game.popup[1] == "ALTSTAR_REMOVE" and game.popup[2] == "E")
 StaticPopupDialogs.ALTSTAR_REMOVE.OnAccept(nil, "E")
 assert(not AltStarDB.characters.E and window.headline.text:find("Brannoc"))
 ns.RemoveCharacter("ME"); assert(AltStarDB.characters.ME, "never removes the character being played")
 game.Fire(window.list, "OnMouseWheel", -1); game.Fire(window.list, "OnMouseWheel", 1)
+
+-- Rulesets: one heading each, the played one first, and no combined gold
+local function Shape()
+    local t = {}
+    for _, i in ipairs(window.list.items) do t[#t + 1] = i.char and "." or i.ruleset .. i.count end
+    return table.concat(t, " ")
+end
+local function Redraw() window:Hide(); window:Show() end
+Redraw(); assert(Shape() == ". . . . . . ." and window.total.text:find("g|r"), Shape())
+AltStarDB.characters.A.ruleset, AltStarDB.characters.B.ruleset = "Hardcore", nil
+Redraw()
+assert(Shape() == "Normal5 . . . . . Hardcore1 . Ruleset known after next login1 .", Shape())
+assert(window.total.text == "7 characters")
+local head = window.list.rows[1]
+assert(head.ruleset:IsShown() and not head.name:IsShown() and head.rulesetMoney.text:find("5 characters"))
+game.Fire(head, "OnEnter"); game.Fire(head, "OnClick", "LeftButton")
+assert(not AltStarLevelsWindow, "a heading is not a character")
+game.Dump("/tmp/rulesets.txt", window)
+game.rules.PvPRuleset = true; game.Event("PLAYER_MONEY"); assert(AltStarDB.characters.ME.ruleset == "PvP")
+game.rules.RPRuleset = true; game.Event("PLAYER_MONEY"); assert(AltStarDB.characters.ME.ruleset == "RP-PvP")
+game.rules.RPRuleset = nil; game.Event("PLAYER_MONEY"); assert(AltStarDB.characters.ME.ruleset == "RP-PvP", "no answer keeps the saved one")
+game.rules.RPRuleset, game.rules.PvPRuleset = false, false; game.Event("PLAYER_MONEY")
+assert(AltStarDB.characters.ME.ruleset == "Normal")
+AltStarDB.characters.A.ruleset, AltStarDB.characters.B.ruleset = "Normal", "Normal"
+
+-- Mail: only what is yours to lose, and only while standing at a mailbox
+game.inbox = { { money = 0, cod = 0, days = 1 }, { money = 0, cod = 500, days = 1, items = 1 }, { money = 0, cod = 0, days = 20, items = 2 }, { money = 90, cod = 0, days = 2 } }
+game.Event("MAIL_INBOX_UPDATE"); assert(not AltStarDB.characters.ME.mail)
+game.Event("MAIL_SHOW"); game.Event("MAIL_INBOX_UPDATE"); assert(#AltStarDB.characters.ME.mail == 2)
+local left, soon = ns.NextMail(AltStarDB.characters.ME); assert(left == 2 * DAY and soon)
+AltStarDB.characters.ME.mail = { game.now - 5, game.now + 9 * DAY }
+left, soon = ns.NextMail(AltStarDB.characters.ME); assert(left == 9 * DAY and not soon, "expired mail is skipped")
+game.inbox = {}; game.Event("MAIL_INBOX_UPDATE"); assert(not AltStarDB.characters.ME.mail); game.Event("MAIL_CLOSED")
+AltStarDB.characters.A.mail = { game.now + 2 * DAY + 3600 }
+Redraw(); assert(window.list.rows[1].detail.text:find("Mail expires in 2d 1h"))
+game.Dump("/tmp/alts.txt", window)
+
+-- Level history. ME logged in at level 38 with 400 of 1000 XP
+local saved = AltStarDB.characters.ME.levels
+assert(saved[38].partial and saved[38].start == 400 and saved[38].max == 1000)
+game.Wait(600); me.xp = 700
+game.Event("QUEST_TURNED_IN", 1, 200, 0); game.Event("UI_INFO_MESSAGE", 7, "Discovered Camp 9: 50 experience gained"); game.Event("UI_INFO_MESSAGE", 3, "Took 99 things")
+game.Event("PLAYER_XP_UPDATE", "player")
+local list = ns.Levels.List(AltStarDB.characters.ME)
+assert(list[1].current and list[1].gained == 300 and list[1].quest == 200 and list[1].explore == 50 and list[1].seconds >= 600)
+-- A quest finishes the level, and is reported before the level-up: 300 belong to level 38, 100 to level 39
+game.Event("QUEST_TURNED_IN", 2, 400, 0)
+me.level, me.xp, me.xpMax = 39, 100, 1200; game.Event("PLAYER_LEVEL_UP", 39)
+assert(saved[38].done and saved[38].quest + saved[38].explore == 600 and saved[39].quest == 50, saved[39].quest)
+game.Wait(2); assert(saved[39].max == 1200)
+-- The other way round: the level-up comes first
+game.Wait(7200); me.level, me.xp, me.xpMax = 40, 30, 1400; game.Event("PLAYER_LEVEL_UP", 40); game.Event("QUEST_TURNED_IN", 3, 500, 0)
+assert(saved[40].quest == 30 and saved[39].quest == 520 and not saved[39].partial)
+game.Wait(2); game.Event("PLAYER_XP_UPDATE", "player")
+list = ns.Levels.List(AltStarDB.characters.ME)
+local average, full = ns.Levels.Average(list); assert(full == 1 and average == 7202)
+game.Fire(window.list.rows[1], "OnClick", "LeftButton"); assert(AltStarLevelsWindow:IsShown() and AltStarLevelsWindow.note.text:find("Log in"))
+SlashCmdList.ALTSTAR("levels"); assert(AltStarLevelsWindow.summary.text == "2h 0m per level" and #AltStarLevelsWindow.list.items == 3)
+saved[38].quest, saved[38].explore, me.xp = 260, 60, 480; game.Event("PLAYER_XP_UPDATE", "player")
+game.Dump("/tmp/levels.txt", AltStarLevelsWindow)
+SlashCmdList.ALTSTAR("levels"); assert(not AltStarLevelsWindow:IsShown())
+me.level, me.xpMax = 60, 0; game.Event("PLAYER_LEVEL_UP", 60); assert(saved[40].done and not saved[60]); game.Event("QUEST_TURNED_IN", 4, 10, 0)
+me.level, me.xp, me.xpMax = 38, 400, 1000; AltStarDB.characters.ME.maxed = nil; game.Event("PLAYER_MONEY")
 window:Hide()
+
+-- Since last time
+local char = AltStarDB.characters.ME
+assert(char.visit and not char.lastVisit, "a first copy is saved at login")
+char.lastVisit = { time = game.now - DAY, amounts = {} }
+for id, amount in pairs(char.visit.amounts) do char.lastVisit.amounts[id] = amount end
+char.lastVisit.amounts[51] = 376
+char.lastVisit.amounts[328] = char.visit.amounts[328] - 125000
 
 -- Statistics beside the character window
 CharacterFrame:Show()
@@ -77,6 +148,12 @@ local L = panel:Rect(); assert(L >= 647 + 64, "clear of the tabs")
 CharacterFrame.ModeTabs.points = {}; CharacterFrame.ModeTabs:SetPoint("TOPLEFT", CharacterFrame, "BOTTOMLEFT", 12, 0); game.Wait(0)
 local l, _, t = panel:Rect(); assert(l == 647 + 4 and t == 780, "beside the window when the tabs are below it")
 game.Dump("/tmp/own.txt", panel)
+local function RowOf(id) for _, i in ipairs(panel.list.items) do if i.stat and i.stat.id == id then return i end end end
+AltStarDB.expanded[5] = true; game.Event("CRITERIA_UPDATE"); game.Wait(1)
+AltStarDB.expanded[4] = false; game.Event("CRITERIA_UPDATE"); game.Wait(1)
+local found; for _, r in ipairs(panel.list.rows) do if r.shown and r.item and r.item.stat and r.item.stat.id == 51 then found = r end end
+assert(found.value.text == "388" and found.extra.text == "+12", found.extra.text)
+AltStarDB.expanded[4], AltStarDB.expanded[5] = nil, nil; game.Event("CRITERIA_UPDATE"); game.Wait(1)
 game.Event("CRITERIA_UPDATE"); game.Wait(1)
 local before = #panel.list.items
 game.Fire(panel.list.rows[1], "OnClick"); assert(#panel.list.items == before - 11 and AltStarDB.expanded[4] == false)
@@ -98,6 +175,7 @@ game.Event("INSPECT_ACHIEVEMENT_READY", "SOMEONE"); assert(panel.message.text:fi
 game.Event("INSPECT_ACHIEVEMENT_READY", "P1")
 assert(panel.content:IsShown() and panel.totalValue.text:find("1,250") and panel.note.text:find("2,150") and not game.comparing)
 game.Dump("/tmp/inspect.txt", panel)
+assert(panel.list.rows[1].extra.text:find("You") and panel.list.rows[2].value.text:find("1,250") and panel.list.rows[2].extra.text:find("^412"), "your number beside theirs")
 Inspect("P2", "Second"); assert(game.requests == 1, "waits between requests")
 game.Wait(5); assert(game.requests == 2)
 Inspect("P1", "Goldwyn"); assert(game.requests == 2 and panel.totalValue.text:find("1,250"), "remembered")

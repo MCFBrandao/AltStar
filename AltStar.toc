@@ -14,8 +14,11 @@
 Core.lua
 Rested.lua
 Characters.lua
+Levels.lua
+Mail.lua
 Statistics.lua
 Widgets.lua
 AltsWindow.lua
+LevelsWindow.lua
 StatsPanel.lua
 Options.lua

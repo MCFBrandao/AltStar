@@ -4,13 +4,13 @@ local _, ns = ...
 local UI = ns.UI
 local Statistics = ns.Statistics
 local ROW_HEIGHT = 20
-local WIDTH = 330
+local WIDTH = 380
+local COLUMN = 84   -- your own number, or what grew
 
-local panel, values, showing
+local panel, values, mine, showing
 local waitingRefresh = false
 
-local function Display(stat)
-    local value = values[stat.id]
+local function Display(stat, value)
     if value == nil then
         return "|cff999999--|r"
     end
@@ -25,6 +25,20 @@ local function Display(stat)
         return BreakUpLargeNumbers(number)
     end
     return tostring(value)
+end
+
+-- How much one of your own numbers grew since last time. Empty when it didn't.
+local function Growth(stat)
+    local visit = Statistics.LastVisit()
+    local now, before = Statistics.Amount(stat, values[stat.id]), visit and visit.amounts[stat.id]
+    if not now or not visit or now <= (before or 0) then
+        return ""
+    end
+    local grown = now - (before or 0)
+    if stat.money then
+        return "+" .. ns.Money(grown)
+    end
+    return "+" .. (grown == math.floor(grown) and BreakUpLargeNumbers(grown) or ("%.1f"):format(grown))
 end
 
 local function IsExpanded(category)
@@ -71,8 +85,11 @@ local function CreateRow(list)
     row.header:SetPoint("TOPLEFT", 0, -1)
     row.header:SetPoint("BOTTOMRIGHT", 0, 1)
     UI.Fill(row, "HIGHLIGHT", 1, 1, 1, 0.05):SetAllPoints()
+    row.extra = UI.Text(row, nil, nil, "RIGHT")
+    row.extra:SetPoint("RIGHT", -6, 0)
+    row.extra:SetWidth(COLUMN)
     row.value = UI.Text(row, nil, nil, "RIGHT")
-    row.value:SetPoint("RIGHT", -6, 0)
+    row.value:SetPoint("RIGHT", -COLUMN - 12, 0)
     row.name = UI.Text(row)
     row.name:SetPoint("LEFT", 8, 0)
     row.name:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
@@ -97,13 +114,19 @@ end
 local function UpdateRow(row, item)
     row.header:SetShown(item.category ~= nil)
     if item.category then
-        row.name:SetText(item.category.name)
+        local visit = showing.own and Statistics.LastVisit()
+        row.name:SetText((item.expanded and "-  " or "+  ") .. item.category.name)
         row.name:SetTextColor(unpack(UI.colors.accent))
-        row.value:SetText(item.expanded and "-" or "+")
+        row.value:SetText(item.expanded and "|cff999999" .. (showing.own and "Now" or "Them") .. "|r" or "")
+        row.extra:SetText(item.expanded and "|cff999999" .. (showing.own and (visit and "Since " .. date("%d %b", visit.time) or "")
+            or "You") .. "|r" or "")
+        row.extra:SetTextColor(unpack(UI.colors.text))
     else
         row.name:SetText(item.stat.name)
         row.name:SetTextColor(unpack(UI.colors.text))
-        row.value:SetText(Display(item.stat))
+        row.value:SetText(Display(item.stat, values[item.stat.id]))
+        row.extra:SetText(showing.own and Growth(item.stat) or Display(item.stat, mine[item.stat.id]))
+        row.extra:SetTextColor(unpack(UI.colors[showing.own and "accent" or "muted"]))
     end
 end
 
@@ -122,7 +145,7 @@ local function LoadStats(skipCache)
     end
     SetMessage("Reading statistics...")
     Statistics.RequestUnit(showing.unit, skipCache, function(result, problem)
-        values = result
+        values, mine = result, result and Statistics.ReadOwn()
         SetMessage(problem)
         Draw()
     end)

@@ -22,6 +22,10 @@ function ns.RegisterOptions()
         "Your rank in the Well Rested Legacy perk. Each rank fills rested XP 4% faster and raises the limit by 4%.")
     rankSetting:SetValueChangedCallback(function() ns.RefreshAlts() end)
 
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Mail"))
+    Settings.CreateCheckbox(category, Add("mailReminder", "Mail reminder"),
+        "Write one chat line at login when a character has money or items in the mail that expire within 3 days.")
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Statistics"))
     Settings.CreateCheckbox(category, Add("showWithCharacter", "Show with the character window"),
         "Open your statistics whenever you open the character window.")

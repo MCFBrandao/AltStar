@@ -127,6 +127,15 @@ C_Timer = {
 local me = game.unit
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 function issecretvalue(v) return v == game.secret end
+game.rules = { HardcoreRuleset = false, RPRuleset = false, PvPRuleset = false }
+Enum = { GameRule = { HardcoreRuleset = "HardcoreRuleset", RPRuleset = "RPRuleset", PvPRuleset = "PvPRuleset" } }
+C_GameRules = { IsGameRuleActive = function(rule) return game.rules[rule] end }
+function GetGameMessageInfo(id) return id == 7 and "ERR_ZONE_EXPLORED_XP" or "ERR_OTHER" end
+game.inbox = {}
+function GetInboxNumItems() return #game.inbox, #game.inbox end
+function GetInboxHeaderInfo(i) local m = game.inbox[i]; return nil, nil, "Someone", "Hello", m.money, m.cod, m.days, m.items end
+function tContains(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
+date = function(format, time) assert(format == "%d %b" and time); return "30 Dec" end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function print(t) table.insert(game.printed, t) end
 C_AddOns = { GetAddOnMetadata = function() return "AltStar Forever" end }

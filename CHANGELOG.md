@@ -1,3 +1,11 @@
+## 0.0.4.0
+
+- Compare with me: when you inspect someone, your own numbers are beside theirs.
+- Since last time: your statistics show what grew since your last visit.
+- Level history: see how long each level took and how much of its XP came from quests and exploration. Click a character in the list, or type `/altstar levels`. It starts counting from this version.
+- Characters are grouped by ruleset (Normal, PvP, RP, RP-PvP and Hardcore), each with its own gold total.
+- Mail reminder: one chat line at login when money or items in a character's mail expire within 3 days. You can turn it off in the options.
+
 ## 0.0.3.0
 
 - The addon is now called AltStar Forever. It was AltStats while it was being tested, so delete the old AltStats folder and log in once on each character again.
