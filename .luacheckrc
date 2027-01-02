@@ -8,7 +8,7 @@ read_globals = {
     "GetAchievementCriteriaInfo", "GetAchievementInfo", "GetAchievementNumCriteria", "GetCategoryInfo", "GetCategoryNumAchievements", "GetComparisonStatistic",
     "GetMaxLevelForPlayerExpansion", "GetMaxPlayerLevel", "GetMoney", "GetRealZoneText", "GetServerTime", "GetStatistic",
     "GetStatisticsCategoryList", "GetTime", "GetXPExhaustion", "InCombatLockdown", "InspectFrame", "IsResting",
-    "IsXPUserDisabled", "MinimalSliderWithSteppersMixin", "RAID_CLASS_COLORS", "REMOVE", "STANDARD_TEXT_FONT", "SetAchievementComparisonUnit",
+    "IsXPUserDisabled", "LibStub", "MinimalSliderWithSteppersMixin", "RAID_CLASS_COLORS", "REMOVE", "STANDARD_TEXT_FONT", "SetAchievementComparisonUnit",
     "Settings", "StaticPopup_Show", "UIParent", "UNKNOWN", "UnitClass", "UnitFullName",
     "UnitGUID", "UnitIsUnit", "UnitLevel", "UnitXP", "UnitXPMax", "issecretvalue",
     "strtrim",

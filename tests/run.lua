@@ -44,7 +44,7 @@ me.guid, me.name, me.class, me.level, me.xp, me.xpMax = "ME", "Lirael", "MAGE", 
 me.rest, me.resting, me.money, me.zone = 250, false, 1802000, "Dustwallow Marsh"
 game.Event("ADDON_LOADED", "SomeOtherAddon"); assert(not ns.db)
 game.Event("ADDON_LOADED", "AltStar")
-assert(table.concat(game.screen, ", ") == "# Rested XP, Login reminder, Well Rested rank, # Mail, Mail reminder, # Statistics, Show with the character window, Show when inspecting")
+assert(table.concat(game.screen, ", ") == "# Characters window, Text size, # Rested XP, Login reminder, Well Rested rank, # Mail, Mail reminder, # Statistics, Show with the character window, Show when inspecting")
 game.Event("PLAYER_ENTERING_WORLD", true, false)
 assert(AltStarDB.characters.ME.rest == 250)
 game.Wait(5)
@@ -202,10 +202,108 @@ assert(seen and seen[95] == nil and seen[51] == "240" and ns.Statistics.ReadOwn(
 local first = me.name; me.name = UNKNOWN; ns.GetAlts(); me.name = first
 assert(AltStarDB.characters.ME.name == "Lirael Dawnwhisper")
 
+-- On an info bar. Without a bar's library (everything above) the plugin stays away
+local created = 0
+LibStub = { GetLibrary = function(_, name, silent)
+    assert(name == "LibDataBroker-1.1" and silent)
+    return { NewDataObject = function(_, id, object) assert(id == "AltStar"); created = created + 1; game.source = object; return object end }
+end }
+game.Event("PLAYER_ENTERING_WORLD", false, false); game.Event("PLAYER_ENTERING_WORLD", false, false)
+local source = game.source
+local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function Hover() GameTooltip.lines = {}; source.OnTooltipShow(GameTooltip); return Plain(table.concat(GameTooltip.lines, "\n")) end
+assert(created == 1 and source.type == "data source")
+local others = AltStarDB.characters
+local function Only(...) AltStarDB.characters = {}; for _, k in ipairs({ ... }) do AltStarDB.characters[k] = others[k] end; game.Event("PLAYER_MONEY") end
+local function Put(days, rest) return Alt("Ana Brightwood", "MAGE", 20, days, rest, true, 0, "Ironforge") end
+others.X, others.Y = Put(20, 1), Put(0, 1.29); others.Y.name = "Bo"
+others.X.mail = { game.now + DAY }
+Only("ME", "X", "Y"); assert(Plain(source.text) == "Ana: full", source.text)
+local tip = Hover()
+assert(tip:find("Play Ana Brightwood next", 1, true) and tip:find("Bo  20: 129%  full in 1d 9h", 1, true) and tip:find("playing now") and tip:find("mail expires in 1d 0h"), tip)
+Only("ME", "Y"); assert(Plain(source.text) == "Bo: full in 1d 9h", source.text)
+Only("ME"); assert(Plain(source.text) == "Keep playing Lirael", source.text)
+me.level = 60; Only("ME"); assert(source.text == "AltStar"); assert(Hover():find("No leveling characters yet")); me.level = 38
+for i = 1, 14 do others["Z" .. i] = Put(i, 0.1) end
+Only("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8", "Z9", "Z10", "Z11", "Z12", "Z13", "Z14"); assert(Hover():find("and 3 more"), "the list stays short")
+for i = 1, 14 do others["Z" .. i] = nil end
+others.X, others.Y, AltStarDB.characters = nil, nil, others; game.Event("PLAYER_MONEY")
+local shown = window:IsShown()
+source.OnClick(nil, "LeftButton"); assert(window:IsShown() ~= shown); source.OnClick(nil, "LeftButton")
+game.opened = nil; source.OnClick(nil, "RightButton"); assert(game.opened == 7)
+
 -- More rested XP than the plain limit reveals the Well Rested perk
 me.rest = 1620; game.Event("UPDATE_EXHAUSTION"); assert(ns.settings.wellRestedRank == 2)
 -- Leaving the world can read as zero XP; the saved amount has to survive
 me.xpMax, me.rest = 0, nil; game.Event("PLAYER_LOGOUT"); assert(AltStarDB.characters.ME.rest == 1620)
+
+-- So can resting and money, whichever of the two events comes first and whatever asks for a refresh in between
+for _, order in ipairs({ { "PLAYER_LOGOUT" }, { "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT" }, { "PLAYER_LOGOUT", "PLAYER_LEAVING_WORLD" } }) do
+    me.xpMax, me.rest, me.resting, me.money = 1000, 200, true, 919
+    game.Event("PLAYER_ENTERING_WORLD", false, false)
+    me.resting, me.money = false, 0
+    game.now = game.now + 60
+    for _, event in ipairs(order) do game.Event(event); game.Event("PLAYER_UPDATE_RESTING"); ns.GetAlts() end
+    local left = AltStarDB.characters.ME
+    assert(left.resting == true and left.money == 919 and left.lastSeen == game.now, order[1])
+end
+-- A loading screen is not a logout: the new values count again after it
+game.Event("PLAYER_ENTERING_WORLD", false, false)
+assert(AltStarDB.characters.ME.resting == false and AltStarDB.characters.ME.money == 0)
+
+-- Before version 2, logging out could save wrong values. They become unknown, and the good ones stay
+AltStarDB.version = 1
+AltStarDB.characters.H = Alt("Hale", "MAGE", 9, 1, 0.48, false, 0, "Stormwind City")
+AltStarDB.characters.I = Alt("Ina", "MAGE", 9, 1, 0.48, true, 50, "Stormwind City")
+game.Event("ADDON_LOADED", "AltStar")
+local old, good = AltStarDB.characters.H, AltStarDB.characters.I
+assert(AltStarDB.version == 2 and old.resting == nil and old.money == nil and good.resting and good.money == 50)
+window:Hide(); window:Show()
+for _, r in ipairs(window.list.rows) do
+    if r.item and r.item.char == old then assert(r.detail.text == "Stormwind City" and r.money.text == ""); game.Fire(r, "OnEnter"); old = nil end
+end
+assert(not old and table.concat(GameTooltip.lines, " "):find("Log in on it once"))
+old = AltStarDB.characters.H; old.resting, old.money = false, 0
+game.Event("ADDON_LOADED", "AltStar"); assert(old.resting == false and old.money == 0, "only once")
+AltStarDB.characters.H, AltStarDB.characters.I = nil, nil
+
+-- Nine characters fit at every text size, with or without headings, and a tenth scrolls
+local function Fits()
+    local _, _, top, bottom = window:Rect()
+    assert(top - bottom <= UIParent:GetHeight())
+    local _, _, _, listBottom = window.list:Rect(); local _, _, buttons = window.options:Rect(); assert(listBottom > buttons)
+    local _, _, _, adviceBottom = window.advice:Rect(); local _, _, reasonTop, reasonBottom = window.reason:Rect()
+    assert(reasonBottom > adviceBottom and reasonTop < select(4, window.headline:Rect()))
+    local shown = 0
+    for i, r in ipairs(window.list.rows) do
+        if r:IsShown() then
+            local _, _, rt, rb = r:Rect(); assert(rb >= listBottom - 0.01 and select(4, r.detail:Rect()) >= rb)
+            local other = window.list.rows[i + 1]; if other then assert(near(rb, (select(3, other:Rect())))) end
+            if r.item.char then shown = shown + 1 end
+        end
+    end
+    return shown
+end
+local everyone = AltStarDB.characters
+AltStarDB.characters = { ME = everyone.ME }
+for i, c in ipairs({ { "Brannoc Stonebrook", "WARRIOR", 34, 9, 1, true, 412300, "Ironforge" }, { "Selwyna Ashford", "PRIEST", 22, 3, 0.9, true, 98100, "Stormwind City" },
+    { "Tib Quickfingers", "ROGUE", 41, 5, 0.4, false, 1204500, "Stranglethorn Vale" }, { "Morvane Duskwither", "WARLOCK", 60, 1, 0, true, 23418800, "Stormwind City" },
+    { "Oakhide Mossmantle", "DRUID", 17, 12, 1.4, true, 20350, "Darnassus" }, { "Fennel Longstride", "HUNTER", 28, 1, 0.1, true, 310000, "Darnassus" },
+    { "Aldreth Dawnhammer", "PALADIN", 12, 0.4, 0.2, true, 8100, "Goldshire" }, { "Ana Brightwood", "MAGE", 1, 0.1, 0.48, true, 50, "Lion's Pride Inn" } }) do
+    AltStarDB.characters["N" .. i] = Alt(unpack(c))
+end
+assert(ns.settings.textSize == 14)
+for _, size in ipairs({ 14, 10, 18 }) do
+    game.options.textSize:SetValue(size); assert(Fits() == 9, size)
+    assert(window.list.rows[1].name.size == size and window.list.rows[9].seen.size == size)
+end
+game.options.textSize:SetValue(14)
+game.Dump("/tmp/alts.txt", window)
+AltStarDB.characters.N1.ruleset, AltStarDB.characters.N2.ruleset = "Hardcore", "PvP"; ns.RefreshAlts(); assert(Fits() == 9, "headings do not take their place")
+AltStarDB.characters.N1.ruleset, AltStarDB.characters.N2.ruleset = "Normal", "Normal"
+AltStarDB.characters.N9 = Alt("Number", "MAGE", 9, 9, 0.1, true, 50, "Ironforge"); ns.RefreshAlts(); assert(Fits() == 9)
+AltStarDB.characters = everyone; ns.RefreshAlts()
+window:Hide()
 
 -- Next login, on the same character eight hours later: the estimate is compared with the real value
 AltStarDB.settings.wellRestedRank = 0

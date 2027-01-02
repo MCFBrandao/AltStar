@@ -4,6 +4,7 @@ local _, ns = ...
 local Safe = ns.Safe
 local currentKey
 local ready = false
+local leaving = false
 
 function ns.CurrentKey()
     return currentKey
@@ -32,8 +33,9 @@ local function Ruleset()
     return active.PvPRuleset and "PvP" or "Normal"
 end
 
+-- While a character leaves the world the game already answers "not resting" and no money, so nothing is read then.
 local function Capture()
-    if not ready then return end
+    if not ready or leaving then return end
     currentKey = currentKey or Safe(UnitGUID("player"))
     if not currentKey then return end
 
@@ -55,7 +57,7 @@ local function Capture()
         char.zone = zone
     end
 
-    -- Both can read as zero while the character is leaving the world.
+    -- Can read as zero before the character has loaded.
     local xpMax = UnitXPMax("player")
     if xpMax and xpMax > 0 then
         char.xp = UnitXP("player")
@@ -70,11 +72,20 @@ local function Capture()
     end
 end
 
+-- Keeps what was recorded while playing; only the time is new.
+local function Leave()
+    leaving = true
+    local char = currentKey and ns.db.characters[currentKey]
+    if char then
+        char.lastSeen = GetServerTime()
+    end
+end
+
 -- Compares what we would have predicted for this character with what the game says now.
 local function CheckEstimate()
     local char = currentKey and ns.db.characters[currentKey]
     local xpMax = UnitXPMax("player")
-    if not char or char.maxed or not xpMax or xpMax <= 0 or char.level ~= UnitLevel("player") then
+    if not char or char.maxed or char.resting == nil or not xpMax or xpMax <= 0 or char.level ~= UnitLevel("player") then
         return
     end
     local now = GetServerTime()
@@ -149,6 +160,7 @@ local function Remind()
 end
 
 ns.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    leaving = false
     if not ready then
         ready = true
         currentKey = Safe(UnitGUID("player"))
@@ -172,4 +184,5 @@ for _, event in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_
     "PLAYER_MONEY", "ZONE_CHANGED_NEW_AREA" }) do
     ns.On(event, CaptureAndRefresh)
 end
-ns.On("PLAYER_LOGOUT", Capture)
+ns.On("PLAYER_LEAVING_WORLD", Leave)
+ns.On("PLAYER_LOGOUT", Leave)

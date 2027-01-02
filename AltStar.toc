@@ -21,4 +21,5 @@ Widgets.lua
 AltsWindow.lua
 LevelsWindow.lua
 StatsPanel.lua
+Broker.lua
 Options.lua

@@ -11,9 +11,16 @@ character statistics beside the character and inspect windows.
 - `/altstar options`: settings, also under Options > AddOns
 - `/altstar check`: compares the last rested XP estimate with the game's own value
 
+## On an info bar
+
+AltStar is a data broker plugin. In EllesmereUI, open DataBars, add a Broker Plugin block and choose "AltStar" as its
+plugin. The block shows who to play next, and the tooltip lists the rested XP of every leveling character. Click it for
+your characters, or right-click for the options. Turn off Strip Colors to see class colors. Other bars that show data
+broker plugins work too; the library comes with the bar.
+
 ## Good to know
 
-- A character appears after you log in on it once.
+- A character appears after you log in on it once. After updating to 0.0.5.0, log in on each one again to correct its rest area and gold.
 - Rested XP for characters that are offline is an estimate: 5% of a level per 8 hours in a rest area, a quarter of
   that elsewhere, up to 150% of a level. These figures come from player guides.
 - The game answers one inspect request about every five seconds, so quick inspects wait their turn.

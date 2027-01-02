@@ -85,6 +85,12 @@ function UI.Text(parent, font, color, justify)
     return text
 end
 
+-- Changes only the size, so the text keeps the font it was given.
+function UI.SetTextSize(text, size)
+    local path, _, flags = text:GetFont()
+    text:SetFont(path, size, flags)
+end
+
 -- A one pixel outline inside the frame's edge.
 local function Outline(frame, shade)
     for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
@@ -186,6 +192,13 @@ function UI.List(parent, rowHeight, createRow, updateRow)
     slider:GetThumbTexture():SetVertexColor(1, 1, 1, 0.35)
     slider:SetValue(0)
 
+    local function Place(row, index)
+        row:ClearAllPoints()
+        row:SetHeight(rowHeight)
+        row:SetPoint("TOPLEFT", 0, -(index - 1) * rowHeight)
+        row:SetPoint("RIGHT", -10, 0)
+    end
+
     local function Draw()
         local offset = math.floor(slider:GetValue() + 0.5)
         local visible = math.max(0, math.floor(list:GetHeight() / rowHeight + 0.01))
@@ -194,9 +207,7 @@ function UI.List(parent, rowHeight, createRow, updateRow)
             local row = list.rows[index]
             if item and not row then
                 row = createRow(list)
-                row:SetHeight(rowHeight)
-                row:SetPoint("TOPLEFT", 0, -(index - 1) * rowHeight)
-                row:SetPoint("RIGHT", -10, 0)
+                Place(row, index)
                 list.rows[index] = row
             end
             if row then
@@ -206,6 +217,14 @@ function UI.List(parent, rowHeight, createRow, updateRow)
                     updateRow(row, item)
                 end
             end
+        end
+    end
+
+    -- Takes effect with the next SetItems.
+    function list.SetRowHeight(_, height)
+        rowHeight = height
+        for index, row in ipairs(list.rows) do
+            Place(row, index)
         end
     end
 
