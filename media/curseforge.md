@@ -28,9 +28,14 @@ AltStar Forever helps you get the most from your alts in WoW Forever. It tells y
 - Inspect another player and their statistics open too, with yours beside them.
 - Gold comes first. The game's other statistics are in sections you can open and close.
 
+**On your info bar**
+
+- In EllesmereUI's DataBars, add a Broker Plugin block and choose "AltStar". It shows who to play next, with every leveling character's rested XP in the tooltip.
+- Other bars that show data broker plugins work too.
+
 **Look**
 
-The windows are dark, flat and simple. If you use EllesmereUI, they take on your theme and accent color. Text follows the font you chose for the game.
+The windows are dark, flat and simple. If you use EllesmereUI, they take on your theme and accent color. Text follows the font you chose for the game, and you can change its size in the characters window.
 
 **Commands**
 

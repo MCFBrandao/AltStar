@@ -9,6 +9,7 @@ ns.defaults = {
     loginReminder = true,
     mailReminder = true,
     wellRestedRank = 0,
+    textSize = 14,
 }
 
 -- The client can hand addons "secret" values that raise an error when compared or stored.
@@ -56,8 +57,15 @@ ns.On("ADDON_LOADED", function(name)
 
     AltStarDB = AltStarDB or {}
     local db = AltStarDB
-    db.version = 1
     db.characters = db.characters or {}
+    -- Before version 2, logging out could save "not resting" and no money. Those are unknown until the next login.
+    if (db.version or 1) < 2 then
+        for _, char in pairs(db.characters) do
+            char.resting = char.resting or nil
+            char.money = char.money ~= 0 and char.money or nil
+        end
+    end
+    db.version = 2
     db.expanded = db.expanded or {}
     db.settings = db.settings or {}
     for key, value in pairs(ns.defaults) do

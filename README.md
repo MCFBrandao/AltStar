@@ -20,7 +20,7 @@ broker plugins work too; the library comes with the bar.
 
 ## Good to know
 
-- A character appears after you log in on it once.
+- A character appears after you log in on it once. After updating to 0.0.5.0, log in on each one again to correct its rest area and gold.
 - Rested XP for characters that are offline is an estimate: 5% of a level per 8 hours in a rest area, a quarter of
   that elsewhere, up to 150% of a level. These figures come from player guides.
 - The game answers one inspect request about every five seconds, so quick inspects wait their turn.

@@ -12,6 +12,13 @@ function ns.RegisterOptions()
             type(ns.defaults[key]), label, ns.defaults[key])
     end
 
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Characters window"))
+    local textSize = Add("textSize", "Text size")
+    local sizes = Settings.CreateSliderOptions(10, 18, 1)
+    sizes:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+    Settings.CreateSlider(category, textSize, sizes, "The size of the text in the list of your characters. The window grows with it.")
+    textSize:SetValueChangedCallback(function() ns.RefreshAlts() end)
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Rested XP"))
     Settings.CreateCheckbox(category, Add("loginReminder", "Login reminder"),
         "Write one chat line at login when another character's rested XP is full.")

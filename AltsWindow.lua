@@ -2,7 +2,8 @@
 local _, ns = ...
 
 local UI = ns.UI
-local ROW_HEIGHT = 44
+local MIN_ROWS = 9                                  -- characters that fit without scrolling
+local NAME_WIDTH, STATUS_WIDTH, MONEY_WIDTH = 225, 215, 105   -- at the default text size
 local window
 
 local function SetBar(bar, rested)
@@ -28,9 +29,12 @@ local function ShowTooltip(row)
             GameTooltip:AddDoubleLine("Full for", ns.Duration(rested.fullFor), nil, nil, nil, unpack(UI.colors.warning))
             GameTooltip:AddDoubleLine("Missed so far", ("%.1f%% of a level"):format(rested.wasted * 100), nil, nil, nil, unpack(UI.colors.warning))
         end
-        if not char.resting then
+        if char.resting == false then
             local r, g, b = unpack(UI.colors.warning)
             GameTooltip:AddLine("Outside a rest area, so it gains about four times slower.", r, g, b, true)
+        end
+        if char.resting == nil then
+            GameTooltip:AddLine("Log in on it once to update its rest area. Until then, this assumes it is outside one.", 0.6, 0.6, 0.6, true)
         end
         if not row.item.current then
             GameTooltip:AddLine("Estimated since the last logout.", 0.6, 0.6, 0.6, true)
@@ -53,29 +57,20 @@ local function CreateRow(list)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     UI.Fill(row, "HIGHLIGHT", 1, 1, 1, 0.05):SetAllPoints()
     row.marker = UI.AccentFill(row, "ARTWORK")
-    row.marker:SetSize(2, ROW_HEIGHT - 12)
     row.marker:SetPoint("LEFT")
 
     row.name = UI.Text(row, "GameFontHighlight")
-    row.name:SetPoint("TOPLEFT", 10, -7)
-    row.name:SetWidth(170)
+    row.name:SetPoint("TOPLEFT", 10, -6)
     row.detail = UI.Text(row, nil, "muted")
     row.detail:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
-    row.detail:SetWidth(170)
 
     row.status = UI.Text(row)
-    row.status:SetPoint("TOPLEFT", 190, -8)
-    row.status:SetWidth(210)
     row.bar = UI.Bar(row, 6)
-    row.bar:SetPoint("TOPLEFT", 190, -27)
-    row.bar:SetWidth(210)
 
     row.money = UI.Text(row, nil, nil, "RIGHT")
-    row.money:SetPoint("TOPRIGHT", -6, -8)
-    row.money:SetWidth(105)
+    row.money:SetPoint("TOPRIGHT", -6, -6)
     row.seen = UI.Text(row, nil, "muted", "RIGHT")
-    row.seen:SetPoint("TOPRIGHT", -6, -25)
-    row.seen:SetWidth(105)
+    row.seen:SetPoint("TOPRIGHT", row.money, "BOTTOMRIGHT", 0, -4)
 
     row.pieces = { row.name, row.detail, row.status, row.money, row.seen }
 
@@ -98,7 +93,36 @@ local function CreateRow(list)
     return row
 end
 
+local function RowHeight()
+    return 2 * ns.settings.textSize + 18
+end
+
+-- Everything in a row follows the text size.
+local function LayoutRow(row)
+    local size = ns.settings.textSize
+    local scale = size / ns.defaults.textSize
+    row.textSize = size
+    for _, text in ipairs({ row.name, row.detail, row.status, row.money, row.seen, row.ruleset, row.rulesetMoney }) do
+        UI.SetTextSize(text, size)
+    end
+    row.marker:SetSize(2, RowHeight() - 12)
+    row.name:SetWidth(NAME_WIDTH * scale)
+    row.detail:SetWidth(NAME_WIDTH * scale)
+    local left = 20 + NAME_WIDTH * scale
+    row.status:ClearAllPoints()
+    row.status:SetPoint("TOPLEFT", left, -6)
+    row.status:SetWidth(STATUS_WIDTH * scale)
+    row.bar:ClearAllPoints()
+    row.bar:SetPoint("TOPLEFT", left, -(size + 14))
+    row.bar:SetWidth(STATUS_WIDTH * scale)
+    row.money:SetWidth(MONEY_WIDTH * scale)
+    row.seen:SetWidth(MONEY_WIDTH * scale)
+end
+
 local function UpdateRow(row, item)
+    if row.textSize ~= ns.settings.textSize then
+        LayoutRow(row)
+    end
     local char, rested = item.char, item.rested
     for _, piece in ipairs(row.pieces) do
         piece:SetShown(char ~= nil)
@@ -114,12 +138,16 @@ local function UpdateRow(row, item)
     end
     row.marker:SetShown(item.current)
     row.name:SetText(ns.ClassText(char, char.name) .. ("  |cff999999%d|r"):format(char.level or 0))
-    row.detail:SetText((char.resting and "Resting" or "Not resting") .. (char.zone and ", " .. char.zone or ""))
+    local place = char.zone or "Unknown place"
+    if char.resting ~= nil then
+        place = (char.resting and "Resting" or "Not resting") .. (char.zone and ", " .. char.zone or "")
+    end
+    row.detail:SetText(place)
     local mail, soon = ns.NextMail(char)
     if soon then
         row.detail:SetText(UI.WARNING .. "Mail expires in " .. ns.Duration(mail) .. "|r")
     end
-    row.money:SetText(ns.Money(char.money or 0))
+    row.money:SetText(char.money and ns.Money(char.money) or "")
     row.seen:SetText(item.current and "Playing now" or ns.Duration(GetServerTime() - char.lastSeen) .. " ago")
 
     row.bar:SetShown(rested ~= nil)
@@ -193,6 +221,34 @@ local function Group(entries)
     return items, #names
 end
 
+-- Sizes the window for its text and for at least nine characters, not counting the ruleset headings.
+local function Layout(headings)
+    local size = ns.settings.textSize
+    local scale = size / ns.defaults.textSize
+    local rowHeight = RowHeight()
+    local top = 2 * size + 31                       -- the advice box
+    local around = 30 + top + 6 + 6 + 40            -- title, gaps, list border and buttons
+    local rows = math.min(MIN_ROWS + headings, math.floor((UIParent:GetHeight() - around) / rowHeight))
+    local width = math.floor((NAME_WIDTH + STATUS_WIDTH + MONEY_WIDTH) * scale) + 46
+    window:SetSize(width + 27, around + rows * rowHeight)
+    window.advice:SetHeight(top)
+    window.inset:ClearAllPoints()
+    window.inset:SetPoint("TOPLEFT", 12, -(36 + top))
+    window.inset:SetSize(width + 6, rows * rowHeight + 6)
+    window.list:SetSize(width, rows * rowHeight)
+    if window.textSize ~= size then
+        window.textSize = size
+        window.list:SetRowHeight(rowHeight)
+        UI.SetTextSize(window.headline, size + 4)
+        UI.SetTextSize(window.reason, size)
+        UI.SetTextSize(window.total, size)
+        -- The title and the buttons have a fixed height.
+        for _, text in ipairs({ window.title, window.options.label, window.stats.label }) do
+            UI.SetTextSize(text, math.min(size, 15))
+        end
+    end
+end
+
 local function Refresh()
     local entries, money = ns.GetAlts()
     local items, groups = Group(entries)
@@ -202,11 +258,12 @@ local function Refresh()
     -- Gold can't move between rulesets, so each heading has its own total.
     window.total:SetText(("%d character%s"):format(#entries, #entries == 1 and "" or "s")
         .. (groups < 2 and "   " .. ns.Money(money) or ""))
+    Layout(groups < 2 and 0 or groups)
     window.list:SetItems(items)
 end
 
 local function CreateWindow()
-    window = UI.Panel("AltStarAltsWindow", 540, 444, ns.title)
+    window = UI.Panel("AltStarAltsWindow", 600, 560, ns.title)
     window:SetFrameStrata("HIGH")
     window:SetMovable(true)
     window:RegisterForDrag("LeftButton")
@@ -227,7 +284,7 @@ local function CreateWindow()
     local advice = UI.Inset(window)
     advice:SetPoint("TOPLEFT", 12, -30)
     advice:SetPoint("TOPRIGHT", -9, -30)
-    advice:SetHeight(54)
+    window.advice = advice
     window.headline = UI.Text(advice, "GameFontHighlightLarge")
     window.headline:SetPoint("TOPLEFT", 12, -10)
     window.headline:SetPoint("RIGHT", -12, 0)
@@ -236,11 +293,9 @@ local function CreateWindow()
     window.reason:SetPoint("RIGHT", -12, 0)
 
     local inset = UI.Inset(window)
-    inset:SetPoint("TOPLEFT", 12, -90)
-    inset:SetSize(519, ROW_HEIGHT * 7 + 6)
-    window.list = UI.List(inset, ROW_HEIGHT, CreateRow, UpdateRow)
+    window.inset = inset
+    window.list = UI.List(inset, RowHeight(), CreateRow, UpdateRow)
     window.list:SetPoint("TOPLEFT", 3, -3)
-    window.list:SetSize(513, ROW_HEIGHT * 7)
 
     window.total = UI.Text(window, nil, "muted")
     window.total:SetPoint("BOTTOMLEFT", 14, 14)
@@ -248,6 +303,7 @@ local function CreateWindow()
     options:SetPoint("BOTTOMRIGHT", -12, 9)
     local stats = UI.Button(window, "My stats", 90, function() ns.ToggleOwnStats() end)
     stats:SetPoint("RIGHT", options, "LEFT", -6, 0)
+    window.options, window.stats = options, stats
 
     -- Keeps the countdowns current while the window is open.
     window:SetScript("OnShow", function(self)

@@ -49,6 +49,8 @@ function Region:SetStatusBarColor(...) self.barColor = { ... } end
 function Region:GetRight() return (select(2, self:Rect())) end
 function Region:SetText(t) self.text = t end
 function Region:GetText() return self.text end
+function Region:GetFont() return STANDARD_TEXT_FONT, self.size or ({ GameFontHighlightLarge = 16, GameFontHighlight = 12 })[self.font] or 10, "" end
+function Region:SetFont(path, size, flags) assert(path and size > 0 and flags); self.size = size end
 function Region:SetJustifyH(j) self.justify = j end
 function Region:SetMinMaxValues(a, b) self.min, self.max = a, b end
 function Region:SetValue(v)
@@ -78,7 +80,7 @@ function Region:Rect()
         if p[1]:find("TOP") then t = y elseif p[1]:find("BOTTOM") then b = y else cy = y end
     end
     local w = self.w or (self.kind == "Text" and #(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6) or 0
-    local h = self.h or (self.kind == "Text" and (self.font and self.font:find("Large") and 16 or self.font and self.font:find("Medium") and 14 or self.font == "GameFontHighlight" and 12 or 10)) or 0
+    local h = self.h or (self.kind == "Text" and (select(2, self:GetFont()))) or 0
     if l and not r then r = l + w elseif r and not l then l = r - w elseif not l then l, r = cx - w / 2, cx + w / 2 end
     if t and not b then b = t - h elseif b and not t then t = b + h elseif not t then t, b = cy + h / 2, cy - h / 2 end
     return l, r, t, b
@@ -248,7 +250,7 @@ function game.Dump(path, root)
     for _, r in ipairs(list) do
         local L, R, T, B
         if r.kind ~= "Thumb" then L, R, T, B = r:Rect() end
-        local function put(kind, c, extra) out:write(table.concat({ kind, L, R, T, B, c and table.concat(c, ",") or "", extra or "", r.justify or "", r.font or "" }, "\t"), "\n") end
+        local function put(kind, c, extra) out:write(table.concat({ kind, L, R, T, B, c and table.concat(c, ",") or "", extra or "", r.justify or "", r.kind == "Text" and select(2, r:GetFont()) or "" }, "\t"), "\n") end
         if r.kind == "Texture" and not r.color then put("close") elseif r.kind == "Texture" then put("fill", r.color) end
         if r.kind == "StatusBar" then R = L + (R - L) * (r.value or 0) / r.max; put("fill", r.barColor) end
         if r.kind == "Thumb" and r.parent.max > 0 then

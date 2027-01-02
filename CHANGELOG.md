@@ -1,6 +1,8 @@
 ## 0.0.5.0
 
 - AltStar on your info bar: pick "AltStar" as the plugin of a Broker Plugin block in EllesmereUI's DataBars. It shows who to play next, with every leveling character's rested XP in the tooltip. Click it for your characters, or right-click for the options. Other bars that show data broker plugins work too.
+- The characters window shows 9 characters without scrolling, and its text is now size 14. You can change the text size in the options.
+- Fixed: logging out in a city or inn could save the character as "Not resting" with no money. That also made "full in" about four times too long. Log in once on each character to correct what was already saved.
 
 ## 0.0.4.0
 
